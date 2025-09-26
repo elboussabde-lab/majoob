@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مدير الروابط الشخصي</title>
+  <style>
+    :root {
+      --sidebar-width: 280px;
+      --sidebar-bg: #2c3e50;
+      --main-bg: #ecf0f1;
+      --text-color: #ecf0f1;
+      --hover-bg: rgba(255, 255, 255, 0.15);
+      --border-color: #444;
+      --primary-color: #3498db;
+      --danger-color: #e74c3c;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      display: flex;
+      height: 100vh;
+      background: var(--main-bg);
+      overflow: hidden;
+    }
+
+    /* الشريط الجانبي */
+    #sidebar {
+      width: var(--sidebar-width);
+      background: var(--sidebar-bg);
+      color: var(--text-color);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.3s ease; /* فقط transform عند التبديل */
+      transform: translateX(0);
+      z-index: 1000;
+      flex-shrink: 0;
+      position: relative; /* لزر التبديل الداخلي */
+    }
+
+    /* إخفاء الشريط الجانبي على الجوالات */
+    @media (max-width: 768px) {
+        #sidebar {
+            position: fixed; /* يصبح ثابتاً ليغطي المحتوى */
+            height: 100%;
+            transform: translateX(100%); /* افتراضياً مخفي على الجوال (من اليمين) */
+            width: var(--sidebar-width); /* العرض الكامل عند الظهور */
+        }
+        #sidebar.visible { /* لإظهاره عند الحاجة */
+            transform: translateX(0);
+        }
+        /* لا يتم تغيير عرض الشريط الجانبي بل يتحول مكانه */
+        #sidebar.hidden {
+            transform: translateX(100%);
+        }
+    }
+
+
+    .sidebar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 15px;
+      border-bottom: 1px solid var(--border-color);
+      position: relative;
+    }
+    /* زر التبديل داخل الشريط الجانبي - سيظهر فقط على الشاشات الكبيرة */
+    #sidebar-toggle {
+      background: none;
+      border: none;
+      color: white;
+      cursor: pointer;
+      font-size: 24px;
+      line-height: 1;
+      padding: 5px;
+      display: block; /* افتراضيًا مرئي */
+    }
+    @media (max-width: 768px) {
+        #sidebar-toggle {
+            display: none; /* إخفاؤه على الجوال، سيظهر زر آخر في المحتوى الرئيسي */
+        }
+    }
+
+
+    /* خانة البحث */
+    #search-box {
+      margin: 10px;
+      padding: 8px;
+      border-radius: 5px;
+      border: none;
+      width: calc(100% - 20px);
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+
+    #sidebar-content {
+      padding: 10px;
+      overflow-y: auto;
+      flex-grow: 1;
+    }
+
+    /* شريط الستوري */
+    #story-bar {
+      display: flex;
+      align-items: center;
+      background: #fff;
+      padding: 8px;
+      gap: 20px;
+      border-bottom: 1px solid #ccc;
+      overflow-x: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
+      -webkit-overflow-scrolling: touch; /* تحسين التمرير على iOS */
+    }
+    .story {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .story img {
+      width: 55px;
+      height: 55px;
+      border-radius: 50%;
+      border: 2px solid var(--primary-color);
+      margin-bottom: 5px;
+    }
+    .story span {
+      font-size: 12px;
+      color: #333;
+      text-align: center;
+      max-width: 60px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* المحتوى الرئيسي */
+    #main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      transition: margin-right 0.3s ease; /* لكي يتحرك بسلاسة */
+      margin-right: var(--sidebar-width); /* توفير مساحة للشريط الجانبي */
+      height: 100vh;
+      overflow: hidden; /* يمنع المحتوى الرئيسي من التجاوز */
+      position: relative; /* لتحديد موقع زر التبديل الرئيسي */
+    }
+
+    /* تعديلات للمحتوى الرئيسي عندما يكون الشريط الجانبي مخفياً */
+    #main.sidebar-hidden-margin {
+      margin-right: 0; /* المحتوى الرئيسي يملأ الشاشة */
+    }
+
+    /* تحكم في سلوك المحتوى الرئيسي على الجوالات */
+    @media (max-width: 768px) {
+        #main {
+            margin-right: 0; /* دائماً يملأ الشاشة على الجوال */
+        }
+        /* لتجنب تداخل زر القائمة مع المحتوى الرئيسي */
+        .sidebar-header {
+            justify-content: flex-end; /* اجعل الزر على اليسار إذا أردت */
+        }
+        .sidebar-header h2 {
+            display: none; /* إخفاء العنوان على الشاشات الصغيرة */
+        }
+    }
+
+
+    iframe {
+      flex: 1;
+      border: none;
+      background: #fff;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* المجموعات والروابط */
+    .group { margin-bottom: 10px; }
+    .group-header {
+      cursor: pointer;
+      padding: 8px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      font-weight: bold; /* تمييز رأس المجموعة */
+    }
+    .group-actions button {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: white;
+      font-size: 14px;
+      margin-left: 5px;
+      padding: 5px; /* لتسهيل النقر على الجوال */
+    }
+    .group-links { 
+        display: block; 
+        padding-right: 10px; 
+        border-right: 2px solid var(--primary-color); 
+    }
+    .group-links.visible { display: block; }
+    
+    .link { 
+        display: flex; 
+        align-items: center; 
+        padding: 8px; /* زيادة حجم منطقة النقر */
+        cursor: pointer; 
+        border-radius: 4px; 
+        justify-content: space-between;
+    }
+    .link:hover { background: var(--hover-bg); }
+    .link-info {
+        display: flex;
+        align-items: center;
+        flex-grow: 1;
+        min-width: 0; /* لمنع تجاوز المحتوى */
+    }
+    .link-info span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .link img { width: 20px; height: 20px; margin-left: 8px; flex-shrink: 0; }
+    .link-actions {
+        display: flex; /* لعرض الأزرار جنبًا إلى جنب */
+        flex-shrink: 0;
+    }
+    .link-actions button {
+        background: none;
+        border: none;
+        color: var(--text-color);
+        cursor: pointer;
+        font-size: 14px; /* حجم أكبر قليلاً */
+        margin-right: 5px;
+        padding: 5px; /* لتسهيل النقر على الجوال */
+        opacity: 0.7;
+    }
+    .link:hover .link-actions button {
+        opacity: 1;
+    }
+
+
+    /* الأزرار أسفل القائمة */
+    #sidebar-footer {
+      padding: 10px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    #sidebar-footer button {
+      padding: 10px; /* حجم أكبر للأزرار على الجوال */
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 16px; /* نص أكبر */
+      width: 100%; /* لملء العرض */
+      box-sizing: border-box; /* للتأكد من أن padding لا يضيف للعرض الكلي */
+    }
+    #add-link { background: var(--primary-color); color: white; }
+    #add-group { background: #27ae60; color: white; }
+
+    /* لضبط مكان زر القائمة عند إخفاء الشريط الجانبي */
+    #main-toggle-wrapper {
+        position: absolute;
+        top: 10px;
+        left: 10px; /* للوضع على اليمين في تخطيط RTL */
+        z-index: 1001; /* فوق كل شيء */
+        display: none; /* افتراضياً مخفي على الشاشات الكبيرة */
+    }
+    #main-toggle-wrapper button {
+        background: var(--sidebar-bg);
+        border: none;
+        color: white;
+        cursor: pointer;
+        font-size: 24px;
+        line-height: 1;
+        padding: 8px 12px; /* حجم أكبر للزر */
+        border-radius: 5px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+    @media (max-width: 768px) {
+        #main-toggle-wrapper {
+            display: block; /* يظهر على الشاشات الصغيرة */
+        }
+    }
+
+  </style>
+</head>
+<body dir="rtl">
+
+  <!-- الشريط الجانبي -->
+  <div id="sidebar">
+    <div class="sidebar-header">
+      <h2>📑 مدير الروابط</h2>
+      <button id="sidebar-toggle">☰</button>
+    </div>
+    <input type="text" id="search-box" placeholder="ابحث هنا...">
+    <div id="sidebar-content">
+      <div id="groups"></div>
+    </div>
+    <div id="sidebar-footer">
+      <button id="add-link">➕ إضافة رابط</button>
+      <button id="add-group">📂 إضافة مجموعة</button>
+    </div>
+  </div>
+
+  <!-- المحتوى الرئيسي -->
+  <div id="main">
+    <!-- زر تبديل الشريط الجانبي للمحتوى الرئيسي على الجوال -->
+    <div id="main-toggle-wrapper">
+        <button id="main-sidebar-toggle">☰</button>
+    </div>
+
+    <div id="story-bar"></div>
+    <!-- iframe افتراضيًا على "about:blank" لتجنب أخطاء التحميل الأولية -->
+    <iframe id="viewer" src="about:blank"></iframe> 
+  </div>
+
+  <script>
+    let data = JSON.parse(localStorage.getItem("linkManagerData" )) || {
+      groups: {
+        "عام": [
+          {name: "جوجل", url: "https://www.google.com", icon: ""},
+          {name: "يوتيوب", url: "https://youtube.com", icon: ""},
+          {name: "موقع تجريبي", url: "https://example.com", icon: ""}, // هذا سيفتح في الـ iframe
+          {name: "ويكيبيديا", url: "https://ar.wikipedia.org", icon: ""} // هذا سيفتح في الـ iframe
+        ]
+      }
+    };
+
+    const sidebar = document.getElementById("sidebar" );
+    const sidebarToggle = document.getElementById("sidebar-toggle");
+    const mainSidebarToggle = document.getElementById("main-sidebar-toggle");
+    const mainContent = document.getElementById("main");
+    const groupsDiv = document.getElementById("groups");
+    const viewer = document.getElementById("viewer");
+    const storyBar = document.getElementById("story-bar");
+    const searchBox = document.getElementById("search-box");
+    const addLinkBtn = document.getElementById("add-link");
+    const addGroupBtn = document.getElementById("add-group");
+
+    // وظيفة لتبديل حالة الشريط الجانبي
+    function toggleSidebar() {
+      const isMobile = window.innerWidth <= 768;
+      if (isMobile) {
+        // على الجوال، الشريط الجانبي يتحول من/إلى الشاشة
+        sidebar.classList.toggle('visible');
+        // زر التبديل في المحتوى الرئيسي يختفي عندما يظهر الشريط الجانبي
+        mainSidebarToggle.style.display = sidebar.classList.contains('visible') ? 'none' : 'block';
+      } else {
+        // على الشاشات الكبيرة، الشريط الجانبي ينكمش/يتمدد
+        sidebar.classList.toggle('hidden');
+        mainContent.classList.toggle('sidebar-hidden-margin');
+      }
+    }
+
+    sidebarToggle.addEventListener('click', toggleSidebar);
+    mainSidebarToggle.addEventListener('click', toggleSidebar);
+
+    // عند تحميل الصفحة أو تغيير حجمها، تحقق من حالة العرض
+    window.addEventListener('resize', () => {
+        if (window.innerWidth > 768) {
+            // على الشاشات الكبيرة
+            sidebar.classList.remove('hidden'); // تأكد أنه ظاهر
+            sidebar.classList.remove('visible'); // إزالة فئة الجوال
+            mainContent.classList.remove('sidebar-hidden-margin'); // تأكد أن له هامش
+            mainSidebarToggle.style.display = 'none'; // زر التبديل الرئيسي مخفي
+            sidebarToggle.style.display = 'block'; // زر التبديل الجانبي مرئي
+        } else {
+            // على الشاشات الصغيرة (جوال)
+            // إذا كان الشريط الجانبي غير مرئي، اجعله مخفيًا (بمعنى متحولًا خارج الشاشة)
+            // وإلا، إذا كان مرئيًا، اتركه مرئيًا (لكن غالبًا سنبدأ بمخفي)
+            if (!sidebar.classList.contains('visible')) {
+                sidebar.classList.add('hidden'); // إخفاؤه
+                mainContent.classList.add('sidebar-hidden-margin'); // المحتوى يملأ الشاشة
+                mainSidebarToggle.style.display = 'block'; // إظهار زر التبديل الرئيسي
+            } else {
+                 // إذا كان مرئيًا، لا نغيره، فقط نعدل زر التبديل الرئيسي
+                 mainSidebarToggle.style.display = 'none';
+            }
+            sidebarToggle.style.display = 'none'; // زر التبديل الجانبي مخفي
+        }
+    });
+
+    // تشغيل عند التحميل الأولي لتحديد الحالة الصحيحة
+    window.dispatchEvent(new Event('resize'));
+
+
+    addLinkBtn.addEventListener('click', () => {
+        const linkName = prompt("أدخل اسم الرابط:");
+        if (!linkName) return;
+
+        const linkUrl = prompt("أدخل عنوان الرابط (URL):");
+        if (!linkUrl) return;
+
+        try {
+            new URL(linkUrl);
+        } catch (_) {
+            alert("عنوان URL غير صحيح. يرجى إدخال عنوان صحيح (مثل https://example.com).");
+            return;
+        }
+
+        const groupNames = Object.keys(data.groups).join(", ");
+        const groupName = prompt(`اختر مجموعة لإضافة الرابط إليها:\n(${groupNames})\nأو أدخل اسماً جديداً لإنشاء مجموعة جديدة:`);
+        
+        if (groupName) {
+            if (!data.groups[groupName]) {
+                data.groups[groupName] = [];
+            }
+            data.groups[groupName].push({ name: linkName, url: linkUrl, icon: "" });
+            save();
+            render();
+        } else {
+            alert("لم يتم تحديد اسم مجموعة أو لم يتم إدخال اسم رابط.");
+        }
+    });
+
+    addGroupBtn.addEventListener('click', () => {
+        const groupName = prompt("أدخل اسم المجموعة الجديدة:");
+        if (groupName && groupName.trim()) {
+            if (!data.groups[groupName]) {
+                data.groups[groupName] = [];
+                save();
+                render();
+            } else {
+                alert("هذه المجموعة موجودة بالفعل.");
+            }
+        } else if (groupName !== null) {
+            alert("اسم المجموعة لا يمكن أن يكون فارغاً.");
+        }
+    });
+
+    function render() {
+      groupsDiv.innerHTML = "";
+      storyBar.innerHTML = "";
+
+      for (let groupName in data.groups) {
+        let groupDiv = document.createElement("div");
+        groupDiv.className = "group";
+
+        let groupHeader = document.createElement("div");
+        groupHeader.className = "group-header";
+        groupHeader.onclick = (e) => {
+            if (e.target.closest('.group-actions')) return;
+        };
+
+        let title = document.createElement("span");
+        title.textContent = groupName;
+
+        let actions = document.createElement("div");
+        actions.className = "group-actions";
+
+        let editGroupBtn = document.createElement("button");
+        editGroupBtn.textContent = "✏️";
+        editGroupBtn.title = `تعديل اسم المجموعة "${groupName}"`;
+        editGroupBtn.onclick = (e) => {
+          e.stopPropagation();
+          let newName = prompt("أدخل اسم المجموعة الجديد:", groupName);
+          if (newName && newName.trim() && newName !== groupName) {
+            if (data.groups[newName]) {
+                alert("اسم المجموعة هذا موجود بالفعل. يرجى اختيار اسم آخر.");
+                return;
+            }
+            data.groups[newName] = data.groups[groupName];
+            delete data.groups[groupName];
+            save();
+            render();
+          } else if (newName !== null && newName.trim() === '') {
+              alert("اسم المجموعة لا يمكن أن يكون فارغاً.");
+          }
+        };
+
+        let deleteGroupBtn = document.createElement("button");
+        deleteGroupBtn.textContent = "🗑️";
+        deleteGroupBtn.title = `حذف المجموعة "${groupName}"`;
+        deleteGroupBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (confirm(`هل أنت متأكد من حذف مجموعة "${groupName}"؟ سيتم حذف جميع الروابط بداخلها.`)) {
+            delete data.groups[groupName];
+            save();
+            render();
+          }
+        };
+
+        actions.appendChild(editGroupBtn);
+        actions.appendChild(deleteGroupBtn);
+        groupHeader.appendChild(title);
+        groupHeader.appendChild(actions);
+
+        let linksWrapper = document.createElement("div");
+        linksWrapper.className = "group-links visible";
+
+        data.groups[groupName].forEach((link, linkIndex) => {
+          let container = document.createElement("div");
+          container.className = "link";
+
+          let linkInfo = document.createElement("div");
+          linkInfo.className = "link-info";
+          linkInfo.onclick = () => {
+            viewer.src = link.url;
+            // إغلاق الشريط الجانبي على الجوال بعد النقر على الرابط
+            if (window.innerWidth <= 768) {
+                toggleSidebar();
+            }
+          };
+
+          let img = document.createElement("img");
+          img.src = link.icon || `https://www.google.com/s2/favicons?domain=${new URL(link.url).hostname}&sz=20`; 
+          img.onerror = () => { img.src = 'https://via.placeholder.com/20?text=?'; };
+          linkInfo.appendChild(img);
+
+          let text = document.createElement("span");
+          text.textContent = link.name;
+          linkInfo.appendChild(text);
+          container.appendChild(linkInfo);
+
+          let linkActions = document.createElement("div");
+          linkActions.className = "link-actions";
+
+          let editLinkBtn = document.createElement("button");
+          editLinkBtn.textContent = "✏️";
+          editLinkBtn.title = `تعديل الرابط "${link.name}"`;
+          editLinkBtn.onclick = (e) => {
+            e.stopPropagation(); 
+            const newName = prompt("أدخل اسم الرابط الجديد:", link.name);
+            if (!newName || newName.trim() === '') {
+                if (newName !== null) alert("اسم الرابط لا يمكن أن يكون فارغاً.");
+                return;
+            }
+            const newUrl = prompt("أدخل عنوان الرابط الجديد (URL):", link.url);
+            if (!newUrl || newUrl.trim() === '') {
+                if (newUrl !== null) alert("عنوان الرابط لا يمكن أن يكون فارغاً.");
+                return;
+            }
+            try {
+                new URL(newUrl);
+            } catch (_) {
+                alert("عنوان URL غير صحيح. يرجى إدخال عنوان صحيح (مثل https://example.com).");
+                return;
+            }
+
+            data.groups[groupName][linkIndex].name = newName;
+            data.groups[groupName][linkIndex].url = newUrl;
+            data.groups[groupName][linkIndex].icon = ''; 
+            save();
+            render();
+          };
+
+          let deleteLinkBtn = document.createElement("button");
+          deleteLinkBtn.textContent = "🗑️";
+          deleteLinkBtn.title = `حذف الرابط "${link.name}"`;
+          deleteLinkBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (confirm(`هل أنت متأكد من حذف الرابط "${link.name}"؟`)) {
+              data.groups[groupName].splice(linkIndex, 1);
+              save();
+              render();
+            }
+          };
+          
+          linkActions.appendChild(editLinkBtn);
+          linkActions.appendChild(deleteLinkBtn);
+          container.appendChild(linkActions);
+
+          linksWrapper.appendChild(container);
+
+          // شريط الستوري
+          let story = document.createElement("div");
+          story.className = "story";
+          story.onclick = () => {
+            viewer.src = link.url;
+            // إغلاق الشريط الجانبي على الجوال بعد النقر على الرابط
+            if (window.innerWidth <= 768) {
+                toggleSidebar();
+            }
+          };
+
+          let storyIcon = document.createElement("img");
+          storyIcon.src = img.src;
+          storyIcon.onerror = () => { storyIcon.src = 'https://via.placeholder.com/55?text=?'; };
+          let storyLabel = document.createElement("span");
+          storyLabel.textContent = link.name;
+
+          story.appendChild(storyIcon);
+          story.appendChild(storyLabel);
+          storyBar.appendChild(story);
+        });
+
+        groupDiv.appendChild(groupHeader);
+        groupDiv.appendChild(linksWrapper);
+        groupsDiv.appendChild(groupDiv);
+      }
+    }
+
+    function save() {
+      localStorage.setItem("linkManagerData", JSON.stringify(data));
+    }
+
+    searchBox.addEventListener("input", () => {
+      const query = searchBox.value.toLowerCase();
+      document.querySelectorAll(".group").forEach(group => {
+        const title = group.querySelector(".group-header span").textContent.toLowerCase();
+        const links = group.querySelectorAll(".link");
+        let groupHasVisibleLinks = false;
+
+        links.forEach(link => {
+          const name = link.querySelector(".link-info span").textContent.toLowerCase();
+          if (name.includes(query)) {
+            link.style.display = "flex";
+            groupHasVisibleLinks = true;
+          } else {
+            link.style.display = "none";
+          }
+        });
+        group.style.display = (title.includes(query) || groupHasVisibleLinks) ? "block" : "none";
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
